@@ -528,7 +528,7 @@
             if (PrPerf) PrPerf.end('version-check', versionStarted, versionCurrent ? 'ok' : 'error');
             if (!versionCurrent) return;
             AppVersionGuard.start({ current: CURRENT_VERSION, readActions: ['getInitialData', 'getProducts', 'getPRHistory'] });
-            lucide.createIcons();
+            window.lucide?.createIcons();
             UI.showLoading();
             const authStarted = PrPerf ? PrPerf.start('auth') : null;
             try {
@@ -637,7 +637,7 @@
         const t = document.createElement('div'); t.className = `toast ${type}`;
         let icon = type === 'success' ? `<i data-lucide="check-circle" class="w-6 h-6 text-emerald-500 flex-shrink-0"></i>` : (type === 'warning' ? `<i data-lucide="alert-triangle" class="w-6 h-6 text-yellow-500 flex-shrink-0"></i>` : `<i data-lucide="x-circle" class="w-6 h-6 text-red-500 flex-shrink-0"></i>`);
         t.innerHTML = `${icon}<div class="flex-1"><p class="text-sm font-medium text-gray-800">${esc(msg)}</p></div>`;
-        c.appendChild(t); lucide.createIcons({root: t});
+        c.appendChild(t); window.lucide?.createIcons({root: t});
         setTimeout(() => { t.classList.add('closing'); t.addEventListener('animationend', () => t.remove()); }, 4000);
     }
 
@@ -912,7 +912,7 @@
         });
         
         container.innerHTML = htmlStr;
-        lucide.createIcons({ root: container });
+        window.lucide?.createIcons({ root: container });
     }
 
     // ฟังก์ชันสำหรับเปิด/ปิด Dropdown รายละเอียดบิล
@@ -973,7 +973,7 @@
         if (!window.AkraPR.can(window.appSession, 'createPR')) div.querySelectorAll('input, button').forEach(control => { control.disabled = true; });
         setupProductAutocomplete(div.querySelector('.p-product-input'));
         updateTotalItemsCount();
-        lucide.createIcons({ root: div });
+        window.lucide?.createIcons({ root: div });
     }
 
     function removeRow(btn) {
