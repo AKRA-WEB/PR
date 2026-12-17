@@ -2,8 +2,8 @@
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <script src="js/akra-shell-bridge.js?v=20261013.03"></script>
-    <script src="js/pr-api-client.js?v=20261013.03"></script>
+    <script src="js/akra-shell-bridge.js?v=20261217.01"></script>
+    <script src="js/pr-api-client.js?v=20261217.01"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="preconnect" href="https://hgxrrskztbpejirrdpbq.supabase.co" crossorigin>
@@ -12,8 +12,8 @@
   <link rel="preconnect" href="https://unpkg.com" crossorigin>
   <title>BUYMORETH | ขอซื้อสินค้า</title>
 
-  <link rel="stylesheet" href="assets/bm-tokens.css?v=20261013.03">
-  <link rel="stylesheet" href="tailwind.css?v=20261013.03">
+  <link rel="stylesheet" href="assets/bm-tokens.css?v=20261217.01">
+  <link rel="stylesheet" href="tailwind.css?v=20261217.01">
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js" defer></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -221,11 +221,11 @@
           <form id="form-pr" onsubmit="submitPR(event)" novalidate>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6 pb-6 border-b border-gray-100 pr-request-grid">
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1.5">ชื่อผู้ขอซื้อ <span class="text-red-500">*</span></label>
+                <label for="pr-requester" class="block text-sm font-medium text-gray-700 mb-1.5">ชื่อผู้ขอซื้อ <span class="text-red-500">*</span></label>
                 <input type="text" id="pr-requester" required class="input-field bg-gray-50 cursor-not-allowed" readonly>
               </div>
               <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1.5">สาขา / คลังสินค้าที่ต้องการ <span class="text-red-500">*</span></label>
+                <label for="pr-warehouse" class="block text-sm font-medium text-gray-700 mb-1.5">สาขา / คลังสินค้าที่ต้องการ <span class="text-red-500">*</span></label>
                 <select id="pr-warehouse" required class="input-field text-brand-blue font-medium">
                   <option value="" disabled selected>เลือกสาขา/คลังสินค้า...</option>
                   <option value="W1">W1 (สีขาว)</option><option value="W2">W2 (สีส้ม)</option>
@@ -254,7 +254,14 @@
 
             <div class="mt-8 pt-5 border-t border-gray-100 pr-submit">
               <button type="submit" id="btn-submit-pr" class="btn btn-primary text-lg font-medium shadow-lg shadow-brand-blue/20 py-4">ส่งคำขอสั่งซื้อ (Submit PR)</button>
-              <button type="button" id="pr-restore-pending" class="btn btn-secondary" onclick="restorePendingPR(true)" hidden>กู้คืนคำขอค้าง</button>
+              <button type="button" id="pr-restore-pending" class="btn btn-secondary" onclick="requestRestorePendingPR()" hidden>กู้คืนคำขอค้าง</button>
+              <div id="pr-restore-confirm" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert" hidden>
+                <p class="font-medium mb-2">แทนข้อมูลในแบบฟอร์มด้วยคำขอที่ยังไม่ทราบผลบันทึกหรือไม่?</p>
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" onclick="confirmRestorePendingPR(true)" class="px-4 py-2 rounded-lg bg-brand-blue text-white text-xs font-semibold min-h-[44px]">ยืนยันกู้คืน</button>
+                  <button type="button" onclick="confirmRestorePendingPR(false)" class="px-4 py-2 rounded-lg border border-gray-300 bg-white text-gray-700 text-xs font-semibold min-h-[44px]">ยกเลิก</button>
+                </div>
+              </div>
             </div>
           </form>
         </div>
@@ -289,7 +296,7 @@
   <div id="toast-container" class="toast-container"></div>
 
   <script>
-    const CURRENT_VERSION = "20261013.03";
+    const CURRENT_VERSION = "20261217.01";
     // Opt-in, in-memory startup timings. No identity, response values or URLs leave this helper.
     var PrPerf = (function () {
         if (new URLSearchParams(window.location.search).get('akra_perf') !== '1') return null;
@@ -367,7 +374,7 @@
             if (!res.ok) return true;
             const config = await res.json();
             if (config && config.version && config.version !== CURRENT_VERSION) {
-                alert('พบเวอร์ชันใหม่ กำลังอัปเดตระบบ...');
+                showNotification('พบเวอร์ชันใหม่ กำลังอัปเดตระบบ...', 'warning');
                 const url = new URL(window.location.href);
                 url.searchParams.set('update', Date.now());
                 window.location.replace(url.toString());
@@ -577,6 +584,37 @@
     function showDataLoading(text = 'กำลังโหลด...') { document.getElementById('data-loader-text').innerText = text; document.getElementById('data-loader').classList.remove('hidden'); document.getElementById('data-loader').classList.add('flex'); }
     function hideDataLoading() { document.getElementById('data-loader').classList.add('hidden'); document.getElementById('data-loader').classList.remove('flex'); }
     const PR_CACHE_TTL = 10 * 60 * 1000;
+    const SHARED_PRODUCTS_CACHE_KEY = 'CACHE_AKRA_SHARED_PRODUCTS_V1';
+    function sharedProductCacheKey() {
+        const id = String(window.appSession?.identityId || '').trim().toLowerCase();
+        return id ? `${SHARED_PRODUCTS_CACHE_KEY}::identity:${id}` : '';
+    }
+    function readSharedProductCatalog(ttlMs) {
+        try {
+            if (typeof localStorage === 'undefined') return null;
+            const key = sharedProductCacheKey();
+            if (!key) return null;
+            const raw = localStorage.getItem(key);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            const id = String(window.appSession?.identityId || '').trim().toLowerCase();
+            if (!parsed || parsed.v !== 1 || parsed.identityId !== id || !Array.isArray(parsed.products)) return null;
+            if (Date.now() - (parsed._ts || 0) > ttlMs) { localStorage.removeItem(key); return null; }
+            return parsed.products;
+        } catch (_) { return null; }
+    }
+    function writeSharedProductCatalog(products) {
+        try {
+            if (typeof localStorage === 'undefined' || !Array.isArray(products)) return false;
+            const key = sharedProductCacheKey();
+            if (!key) return false;
+            const id = String(window.appSession?.identityId || '').trim().toLowerCase();
+            const raw = JSON.stringify({ v: 1, identityId: id, _ts: Date.now(), products });
+            if (raw.length > 1500000) return false;
+            localStorage.setItem(key, raw);
+            return true;
+        } catch (_) { return false; }
+    }
     function getCache(key, ttlMs) { try { key = prStorageKey(key); const raw = localStorage.getItem(key); if (!raw) return null; const w = JSON.parse(raw); if (Date.now() - (w._ts||0) > ttlMs) { localStorage.removeItem(key); return null; } return w._d; } catch(e) { return null; } }
     function setCache(key, data) {
         try {
@@ -674,6 +712,7 @@
                 try {
                     if (kind === 'products') {
                         setCache('CACHE_PR_INIT_DATA', { products: result.products || [] });
+                        if (typeof writeSharedProductCatalog === 'function') writeSharedProductCatalog(result.products || []);
                         appData.products = result.products || [];
                         if (measure) PrPerf.productsApplied();
                     } else {
@@ -726,7 +765,9 @@
         const cacheStarted = measure ? PrPerf.start('cache-read') : null;
         const cachedInit = getCache('CACHE_PR_INIT_DATA', PR_CACHE_TTL);
         const cachedHist = getCache('CACHE_PR_HIST_DATA', PR_CACHE_TTL);
-        if (measure) { PrPerf.end('cache-read', cacheStarted); PrPerf.cache(!!cachedInit, !!cachedHist); }
+        const sharedProducts = (!cachedInit && typeof readSharedProductCatalog === 'function') ? readSharedProductCatalog(PR_CACHE_TTL) : null;
+        if (!cachedInit && Array.isArray(sharedProducts)) appData.products = sharedProducts;
+        if (measure) { PrPerf.end('cache-read', cacheStarted); PrPerf.cache(!!(cachedInit || sharedProducts), !!cachedHist); }
 
         if (cachedInit && cachedHist && !isManualRefresh) {
             const cacheRenderStarted = measure ? PrPerf.start('cache-render') : null;
@@ -842,7 +883,7 @@
             // 4. สร้างการ์ดของ PR หลัก และฝัง detailsHtml ลงไป (ซ่อนไว้ก่อน)
             htmlStr += `
             <div class="bg-white p-4 rounded-xl border border-gray-200 shadow-sm transition hover:shadow-md mb-3">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none" onclick="togglePRDetails('pr-group-${idx}')">
+                <button type="button" id="btn-pr-group-${idx}" aria-expanded="false" aria-controls="details-pr-group-${idx}" class="w-full text-left flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer select-none bg-transparent border-0 p-0" onclick="togglePRDetails('pr-group-${idx}')">
                     <div class="flex-1">
                         <div class="flex items-center gap-2 mb-1.5">
                             <span class="text-[10px] font-bold text-brand-blue bg-brand-blueLight/60 px-2 py-0.5 rounded border border-brand-blue/20">${esc(h.prNumber || 'ไม่ระบุเลข')}</span>
@@ -853,11 +894,11 @@
                     </div>
                     <div class="flex items-center justify-between sm:justify-end gap-3 self-stretch sm:self-center">
                         ${overallStatusBadge}
-                        <div class="bg-gray-50 p-1.5 rounded-full text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition">
+                        <span class="bg-gray-50 p-1.5 rounded-full text-gray-400 hover:bg-gray-200 hover:text-gray-700 transition">
                             <i data-lucide="chevron-down" id="icon-pr-group-${idx}" class="w-4 h-4 transition-transform duration-200"></i>
-                        </div>
+                        </span>
                     </div>
-                </div>
+                </button>
                 
                 <div id="details-pr-group-${idx}" class="hidden mt-4 pt-4 border-t border-gray-100">
                     <p class="text-xs font-bold text-gray-500 mb-1 flex items-center gap-1.5">
@@ -878,12 +919,15 @@
     function togglePRDetails(groupId) {
         const detailsDiv = document.getElementById(`details-${groupId}`);
         const icon = document.getElementById(`icon-${groupId}`);
+        const btn = document.getElementById(`btn-${groupId}`);
         if (detailsDiv.classList.contains('hidden')) {
             detailsDiv.classList.remove('hidden');
-            icon.classList.add('rotate-180');
+            icon?.classList.add('rotate-180');
+            btn?.setAttribute('aria-expanded', 'true');
         } else {
             detailsDiv.classList.add('hidden');
-            icon.classList.remove('rotate-180');
+            icon?.classList.remove('rotate-180');
+            btn?.setAttribute('aria-expanded', 'false');
         }
     }
 
@@ -892,34 +936,36 @@
         document.getElementById('pr-total-items').innerText = `${count} รายการ`;
     }
 
+    let prItemRowCounter = 0;
     function addEmptyItemRow() {
         const container = document.getElementById('pr-items-container');
+        const rowId = ++prItemRowCounter;
         const div = document.createElement('div');
         div.className = "item-row bg-gray-50/50 p-4 rounded-xl border border-gray-100 relative";
         div.innerHTML = `
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
                 <div class="md:col-span-5 relative">
-                    <label class="block text-xs font-medium text-gray-500 mb-1">ชื่อสินค้า (Product)</label>
-                    <input type="text" class="input-field p-product-input m-0 py-2.5 bg-white font-medium" placeholder="พิมพ์ชื่อสินค้า..." autocomplete="off">
+                    <label for="pr-product-${rowId}" class="block text-xs font-medium text-gray-500 mb-1">ชื่อสินค้า (Product)</label>
+                    <input id="pr-product-${rowId}" type="text" class="input-field p-product-input m-0 py-2.5 bg-white font-medium" placeholder="พิมพ์ชื่อสินค้า..." autocomplete="off">
                     <input type="hidden" class="p-sku-input">
                     <ul class="suggestion-box absolute z-50 w-full bg-white border border-gray-200 rounded-lg shadow-xl max-h-48 overflow-y-auto hidden mt-1 divide-y divide-gray-50"></ul>
                 </div>
                 <div class="grid grid-cols-3 md:grid-cols-7 md:col-span-7 gap-4">
                     <div class="col-span-1 md:col-span-2">
-                        <label class="block text-xs font-medium text-gray-500 mb-1">จำนวน</label>
-                        <input type="number" class="input-field p-qty-input m-0 py-2.5 bg-white text-brand-blue font-semibold" placeholder="ระบุเลข" min="1">
+                        <label for="pr-qty-${rowId}" class="block text-xs font-medium text-gray-500 mb-1">จำนวน</label>
+                        <input id="pr-qty-${rowId}" type="number" class="input-field p-qty-input m-0 py-2.5 bg-white text-brand-blue font-semibold" placeholder="ระบุเลข" min="1">
                     </div>
                     <div class="col-span-1 md:col-span-2">
-                        <label class="block text-xs font-medium text-gray-500 mb-1">หน่วย</label>
-                        <input type="text" class="input-field p-unit-input m-0 py-2.5 bg-gray-100 text-gray-600 font-medium cursor-not-allowed" placeholder="-" readonly tabindex="-1">
+                        <label for="pr-unit-${rowId}" class="block text-xs font-medium text-gray-500 mb-1">หน่วย</label>
+                        <input id="pr-unit-${rowId}" type="text" class="input-field p-unit-input m-0 py-2.5 bg-gray-100 text-gray-600 font-medium cursor-not-allowed" placeholder="-" readonly tabindex="-1">
                     </div>
                     <div class="col-span-1 md:col-span-3">
-                        <label class="block text-xs font-medium text-gray-500 mb-1">หมายเหตุ</label>
-                        <input type="text" class="input-field p-remark-input m-0 py-2.5 bg-white text-gray-600" placeholder="เช่น ด่วนมาก">
+                        <label for="pr-remark-${rowId}" class="block text-xs font-medium text-gray-500 mb-1">หมายเหตุ</label>
+                        <input id="pr-remark-${rowId}" type="text" class="input-field p-remark-input m-0 py-2.5 bg-white text-gray-600" placeholder="เช่น ด่วนมาก">
                     </div>
                 </div>
             </div>
-            <button type="button" onclick="removeRow(this)" class="absolute -top-2 -right-2 bg-white text-gray-400 hover:text-red-500 border border-gray-200 shadow-sm p-1.5 rounded-full transition" title="ลบรายการนี้">
+            <button type="button" onclick="removeRow(this)" class="absolute -top-2 -right-2 bg-white text-gray-400 hover:text-red-500 border border-gray-200 shadow-sm p-2 rounded-full transition min-w-[44px] min-h-[44px] flex items-center justify-center" title="ลบรายการนี้" aria-label="ลบรายการนี้">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         `;
@@ -1066,6 +1112,20 @@
         }
     }
 
+    function requestRestorePendingPR() {
+        const bar = document.getElementById('pr-restore-confirm');
+        if (bar) {
+            bar.hidden = false;
+            bar.querySelector('button')?.focus();
+        } else {
+            restorePendingPR(true);
+        }
+    }
+    function confirmRestorePendingPR(accepted) {
+        const bar = document.getElementById('pr-restore-confirm');
+        if (bar) bar.hidden = true;
+        if (accepted) restorePendingPR(false);
+    }
     function restorePendingPR(ask) {
         try {
             const pending = prClient().pending();
