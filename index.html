@@ -938,36 +938,46 @@
 
     function setupProductAutocomplete(inputEl) {
         const suggestionBox = inputEl.nextElementSibling.nextElementSibling;
+        let debounceTimer = null;
         inputEl.addEventListener('input', function() {
+            clearTimeout(debounceTimer);
             const val = this.value.trim().toLowerCase();
-            suggestionBox.innerHTML = '';
-            if (!val || appData.products.length === 0) { suggestionBox.classList.add('hidden'); return; }
-            
-            const filtered = appData.products.filter(p => p.name.toLowerCase().includes(val)).slice(0, 20);
-            if (filtered.length === 0) { suggestionBox.classList.add('hidden'); return; }
-            
-            const frag = document.createDocumentFragment();
-            filtered.forEach(p => {
-                const li = document.createElement('li');
-                li.className = 'px-3 py-2.5 hover:bg-brand-blueLight active:bg-brand-blue/10 cursor-pointer text-sm font-medium text-gray-700 transition flex justify-between items-start gap-2';
-                const unitBadge = p.unit ? `<span class="text-[10px] text-brand-blue bg-brand-blueLight px-1.5 py-0.5 rounded border border-brand-blue/20 whitespace-nowrap mt-0.5">${esc(p.unit)}</span>` : '';
-                li.innerHTML = `<span class="leading-tight break-words">${esc(p.name)}</span> ${unitBadge}`;
-                
-                li.onmousedown = function(e) {
-                    e.preventDefault(); e.stopPropagation();
-                    inputEl.value = p.name;
-                    const row = inputEl.closest('.item-row');
-                    row.querySelector('.p-sku-input').value = p.sku || ''; 
-                    row.querySelector('.p-unit-input').value = p.unit || ''; 
-                    row.querySelector('.p-qty-input').focus();
-                    suggestionBox.classList.add('hidden');
-                };
-                frag.appendChild(li);
-            });
-            suggestionBox.appendChild(frag);
-            suggestionBox.classList.remove('hidden');
+            if (!val || appData.products.length === 0) {
+                suggestionBox.innerHTML = '';
+                suggestionBox.classList.add('hidden');
+                return;
+            }
+            debounceTimer = setTimeout(() => {
+                suggestionBox.innerHTML = '';
+                const currentVal = inputEl.value.trim().toLowerCase();
+                if (!currentVal || appData.products.length === 0) { suggestionBox.classList.add('hidden'); return; }
+
+                const filtered = appData.products.filter(p => p.name.toLowerCase().includes(currentVal)).slice(0, 20);
+                if (filtered.length === 0) { suggestionBox.classList.add('hidden'); return; }
+
+                const frag = document.createDocumentFragment();
+                filtered.forEach(p => {
+                    const li = document.createElement('li');
+                    li.className = 'px-3 py-2.5 hover:bg-brand-blueLight active:bg-brand-blue/10 cursor-pointer text-sm font-medium text-gray-700 transition flex justify-between items-start gap-2';
+                    const unitBadge = p.unit ? `<span class="text-[10px] text-brand-blue bg-brand-blueLight px-1.5 py-0.5 rounded border border-brand-blue/20 whitespace-nowrap mt-0.5">${esc(p.unit)}</span>` : '';
+                    li.innerHTML = `<span class="leading-tight break-words">${esc(p.name)}</span> ${unitBadge}`;
+
+                    li.onmousedown = function(e) {
+                        e.preventDefault(); e.stopPropagation();
+                        inputEl.value = p.name;
+                        const row = inputEl.closest('.item-row');
+                        row.querySelector('.p-sku-input').value = p.sku || '';
+                        row.querySelector('.p-unit-input').value = p.unit || '';
+                        row.querySelector('.p-qty-input').focus();
+                        suggestionBox.classList.add('hidden');
+                    };
+                    frag.appendChild(li);
+                });
+                suggestionBox.appendChild(frag);
+                suggestionBox.classList.remove('hidden');
+            }, 160);
         });
-        inputEl.addEventListener('blur', function() { setTimeout(() => { suggestionBox.classList.add('hidden'); }, 200); });
+        inputEl.addEventListener('blur', function() { clearTimeout(debounceTimer); setTimeout(() => { suggestionBox.classList.add('hidden'); }, 200); });
         inputEl.addEventListener('focus', function() { if (this.value && suggestionBox.children.length > 0) suggestionBox.classList.remove('hidden'); });
     }
 
